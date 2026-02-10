@@ -1,5 +1,6 @@
 import type { OutputFormat } from "./formats";
 import type { StyleReference } from "./styles";
+import type { ProductCategoryId } from "./category";
 
 export type GenerationStatus =
   | "idle"
@@ -11,8 +12,10 @@ export type GenerationStatus =
 
 export interface GenerationState {
   status: GenerationStatus;
-  productImage: UploadedImage | null;
+  productImages: UploadedImage[];
   styleReference: StyleReference | null;
+  category: ProductCategoryId | null;
+  customReferenceImages: string[];
   format: OutputFormat | null;
   model: string | null;
   prompt: string;
@@ -34,6 +37,7 @@ export interface GenerationResult {
   model: string;
   format: OutputFormat;
   timestamp: number;
-  productImagePreview?: string;
+  productImagePreviews?: string[];
   styleReferenceId?: string;
+  categoryId?: ProductCategoryId;
 }

@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
-import { OpenRouterClient } from "@/lib/openrouter";
-import type { ImageConfig } from "@/types/openrouter";
+import { generateImage } from "@/lib/fal";
 
 export async function POST(request: Request) {
-  const apiKey = process.env.OPENROUTER_API_KEY;
-  if (!apiKey) {
+  const falKey = process.env.FAL_KEY;
+  if (!falKey) {
     return NextResponse.json(
-      { error: "OPENROUTER_API_KEY not configured" },
+      { error: "FAL_KEY not configured" },
       { status: 500 }
     );
   }
@@ -16,15 +15,19 @@ export async function POST(request: Request) {
     const {
       model,
       prompt,
-      productImage,
-      styleReference,
-      imageConfig,
+      productImages,
+      referenceImages,
+      width,
+      height,
+      aspectRatio,
     }: {
       model: string;
       prompt: string;
-      productImage?: string;
-      styleReference?: string;
-      imageConfig?: ImageConfig;
+      productImages?: string[];
+      referenceImages?: string[];
+      width: number;
+      height: number;
+      aspectRatio: string;
     } = body;
 
     if (!model || !prompt) {
@@ -34,17 +37,19 @@ export async function POST(request: Request) {
       );
     }
 
-    const client = new OpenRouterClient(apiKey);
-    const response = await client.generateImage({
+    const result = await generateImage({
       model,
       prompt,
-      productImageBase64: productImage,
-      styleReferenceBase64: styleReference,
-      imageConfig,
+      productImages,
+      referenceImages,
+      width: width || 1080,
+      height: height || 1080,
+      aspectRatio: aspectRatio || "1:1",
     });
 
-    return NextResponse.json(response);
+    return NextResponse.json(result);
   } catch (error) {
+    console.error("[generate] fal.ai error:", error);
     const message = error instanceof Error ? error.message : "Unknown error";
     return NextResponse.json({ error: message }, { status: 502 });
   }

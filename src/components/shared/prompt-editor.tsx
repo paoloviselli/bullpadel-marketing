@@ -3,14 +3,15 @@
 import { cn } from "@/lib/utils";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { Sparkles, Loader2 } from "lucide-react";
-import { useState, useCallback } from "react";
+import { Sparkles } from "lucide-react";
+import { useCallback } from "react";
+import { suggestPrompt } from "@/lib/prompts";
 
 interface PromptEditorProps {
   value: string;
   onChange: (value: string) => void;
-  productDescription?: string;
   styleName?: string;
+  categoryName?: string;
   formatName?: string;
   className?: string;
   textareaClassName?: string;
@@ -20,40 +21,19 @@ interface PromptEditorProps {
 export function PromptEditor({
   value,
   onChange,
-  productDescription,
   styleName,
-  formatName,
+  categoryName,
   className,
   textareaClassName,
-  rows = 4,
+  rows = 3,
 }: PromptEditorProps) {
-  const [isSuggesting, setIsSuggesting] = useState(false);
-
-  const handleSuggest = useCallback(async () => {
-    setIsSuggesting(true);
-    try {
-      const res = await fetch("/api/suggest-prompt", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          productDescription: productDescription || "Bull Padel product",
-          styleName: styleName || "professional product photography",
-          formatName: formatName || "social media post",
-        }),
-      });
-
-      if (!res.ok) throw new Error("Failed to suggest prompt");
-
-      const data = await res.json();
-      if (data.prompt) {
-        onChange(data.prompt);
-      }
-    } catch {
-      // Silently fail — user can write their own prompt
-    } finally {
-      setIsSuggesting(false);
-    }
-  }, [productDescription, styleName, formatName, onChange]);
+  const handleSuggest = useCallback(() => {
+    const suggestion = suggestPrompt({
+      styleName: styleName || "Editorial",
+      categoryName: categoryName || "footwear",
+    });
+    onChange(suggestion);
+  }, [styleName, categoryName, onChange]);
 
   return (
     <div className={cn("space-y-2", className)}>
@@ -63,24 +43,19 @@ export function PromptEditor({
           variant="ghost"
           size="sm"
           onClick={handleSuggest}
-          disabled={isSuggesting}
-          className="h-7 text-xs gap-1.5"
+          className="h-7 text-xs gap-1.5 text-[#999] hover:text-[#1a1a1a]"
         >
-          {isSuggesting ? (
-            <Loader2 className="w-3 h-3 animate-spin" />
-          ) : (
-            <Sparkles className="w-3 h-3" />
-          )}
-          {isSuggesting ? "Generating..." : "AI Suggest"}
+          <Sparkles className="w-3 h-3" />
+          AI Suggest
         </Button>
-        <span className="text-[10px] opacity-40">
-          {value.length} chars
+        <span className="text-[10px] text-[#aaa]">
+          {value.length > 0 ? `${value.length} chars` : "optional"}
         </span>
       </div>
       <Textarea
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Describe the marketing image you want to create..."
+        placeholder="Optional: describe what you want (or leave blank for auto-generated prompt)..."
         rows={rows}
         className={cn("resize-none", textareaClassName)}
       />

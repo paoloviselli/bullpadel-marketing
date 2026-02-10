@@ -6,4 +6,5 @@ export interface StyleReference {
   promptModifier: string;
   tags: string[];
   gradient: string;
+  isCustom?: boolean;
 }

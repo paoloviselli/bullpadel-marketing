@@ -1,41 +1,26 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useCallback } from "react";
 import type { HistoryEntry } from "@/types/history";
-import {
-  getHistory,
-  addToHistory,
-  removeFromHistory,
-  toggleFavorite as toggleFav,
-  clearHistory,
-} from "@/lib/storage";
 
 export function useGenerationHistory() {
   const [history, setHistory] = useState<HistoryEntry[]>([]);
 
-  useEffect(() => {
-    setHistory(getHistory());
-  }, []);
-
   const addEntry = useCallback((entry: HistoryEntry) => {
-    addToHistory(entry);
-    setHistory(getHistory());
+    setHistory((prev) => [entry, ...prev].slice(0, 50));
   }, []);
 
   const removeEntry = useCallback((id: string) => {
-    removeFromHistory(id);
-    setHistory(getHistory());
+    setHistory((prev) => prev.filter((e) => e.id !== id));
   }, []);
 
   const toggleFavorite = useCallback((id: string) => {
-    toggleFav(id);
-    setHistory(getHistory());
+    setHistory((prev) =>
+      prev.map((e) => (e.id === id ? { ...e, favorite: !e.favorite } : e))
+    );
   }, []);
 
-  const clearAll = useCallback(() => {
-    clearHistory();
-    setHistory([]);
-  }, []);
+  const clearAll = useCallback(() => setHistory([]), []);
 
   const favorites = history.filter((e) => e.favorite);
 

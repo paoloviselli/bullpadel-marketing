@@ -1,20 +1,10 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { estimateCost } from "@/lib/openrouter";
-import type { OpenRouterModel } from "@/types/openrouter";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
+import type { FalModel } from "@/lib/models";
 
 interface ModelSelectorProps {
-  models: OpenRouterModel[];
+  models: FalModel[];
   selected: string | null;
   onSelect: (modelId: string) => void;
   isLoading: boolean;
@@ -28,35 +18,55 @@ export function ModelSelector({
   isLoading,
   className,
 }: ModelSelectorProps) {
-  if (isLoading) {
-    return <Skeleton className={cn("h-10 w-full rounded-md", className)} />;
-  }
-
   if (models.length === 0) {
     return (
       <div className={cn("text-sm opacity-50 py-2", className)}>
-        No image generation models available. Check your API key.
+        No models available
       </div>
     );
   }
 
   return (
-    <Select value={selected || undefined} onValueChange={onSelect}>
-      <SelectTrigger className={cn("w-full", className)}>
-        <SelectValue placeholder="Select a model..." />
-      </SelectTrigger>
-      <SelectContent>
-        {models.map((model) => (
-          <SelectItem key={model.id} value={model.id}>
-            <div className="flex items-center gap-2 w-full">
-              <span className="truncate">{model.name}</span>
-              <Badge variant="secondary" className="ml-auto text-[10px] shrink-0">
-                {estimateCost(model)}
-              </Badge>
+    <div className={cn("space-y-1.5", className)}>
+      {models.map((model) => {
+        const isSelected = selected === model.id;
+        return (
+          <button
+            key={model.id}
+            onClick={() => onSelect(model.id)}
+            className={cn(
+              "w-full flex items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition-all border",
+              isSelected
+                ? "border-[#1a1a1a]/20 bg-[#1a1a1a]/[0.04]"
+                : "border-transparent hover:bg-black/[0.02]"
+            )}
+          >
+            <div
+              className={cn(
+                "mt-0.5 w-3.5 h-3.5 rounded-full border-2 shrink-0 flex items-center justify-center transition-colors",
+                isSelected
+                  ? "border-[#1a1a1a]"
+                  : "border-[#ccc]"
+              )}
+            >
+              {isSelected && (
+                <div className="w-1.5 h-1.5 rounded-full bg-[#1a1a1a]" />
+              )}
             </div>
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+            <div className="min-w-0">
+              <p className={cn(
+                "text-xs font-medium leading-tight",
+                isSelected ? "text-[#1a1a1a]" : "text-[#666]"
+              )}>
+                {model.name}
+              </p>
+              <p className="text-[10px] text-[#aaa] leading-tight mt-0.5 truncate">
+                {model.description}
+              </p>
+            </div>
+          </button>
+        );
+      })}
+    </div>
   );
 }

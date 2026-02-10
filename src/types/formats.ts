@@ -1,5 +1,3 @@
-import type { ImageConfig } from "./openrouter";
-
 export interface OutputFormat {
   id: string;
   name: string;
@@ -8,5 +6,5 @@ export interface OutputFormat {
   width: number;
   height: number;
   description: string;
-  apiAspectRatio: ImageConfig["aspect_ratio"];
+  apiAspectRatio: string;
 }

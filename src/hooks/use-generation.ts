@@ -1,13 +1,24 @@
 "use client";
 
 import { useReducer, useCallback } from "react";
-import type { GenerationState, UploadedImage, GenerationResult } from "@/types/generation";
+import type {
+  GenerationState,
+  UploadedImage,
+  GenerationResult,
+} from "@/types/generation";
 import type { OutputFormat } from "@/types/formats";
 import type { StyleReference } from "@/types/styles";
+import type { ProductCategoryId } from "@/types/category";
+import { buildPrompt } from "@/lib/prompts";
+import { getCategoryById } from "@/lib/categories";
 
 type Action =
-  | { type: "SET_PRODUCT_IMAGE"; payload: UploadedImage | null }
+  | { type: "ADD_PRODUCT_IMAGE"; payload: UploadedImage }
+  | { type: "REMOVE_PRODUCT_IMAGE"; payload: number }
+  | { type: "CLEAR_PRODUCT_IMAGES" }
   | { type: "SET_STYLE"; payload: StyleReference | null }
+  | { type: "SET_CATEGORY"; payload: ProductCategoryId | null }
+  | { type: "SET_CUSTOM_REFERENCES"; payload: string[] }
   | { type: "SET_FORMAT"; payload: OutputFormat | null }
   | { type: "SET_MODEL"; payload: string | null }
   | { type: "SET_PROMPT"; payload: string }
@@ -16,10 +27,14 @@ type Action =
   | { type: "GENERATION_ERROR"; payload: string }
   | { type: "RESET" };
 
+const MAX_PRODUCT_IMAGES = 6;
+
 const initialState: GenerationState = {
   status: "idle",
-  productImage: null,
+  productImages: [],
   styleReference: null,
+  category: null,
+  customReferenceImages: [],
   format: null,
   model: null,
   prompt: "",
@@ -29,10 +44,28 @@ const initialState: GenerationState = {
 
 function reducer(state: GenerationState, action: Action): GenerationState {
   switch (action.type) {
-    case "SET_PRODUCT_IMAGE":
-      return { ...state, productImage: action.payload, error: null };
+    case "ADD_PRODUCT_IMAGE":
+      if (state.productImages.length >= MAX_PRODUCT_IMAGES) return state;
+      return {
+        ...state,
+        productImages: [...state.productImages, action.payload],
+        error: null,
+      };
+    case "REMOVE_PRODUCT_IMAGE":
+      return {
+        ...state,
+        productImages: state.productImages.filter(
+          (_, i) => i !== action.payload
+        ),
+      };
+    case "CLEAR_PRODUCT_IMAGES":
+      return { ...state, productImages: [] };
     case "SET_STYLE":
       return { ...state, styleReference: action.payload };
+    case "SET_CATEGORY":
+      return { ...state, category: action.payload };
+    case "SET_CUSTOM_REFERENCES":
+      return { ...state, customReferenceImages: action.payload };
     case "SET_FORMAT":
       return { ...state, format: action.payload };
     case "SET_MODEL":
@@ -55,12 +88,28 @@ function reducer(state: GenerationState, action: Action): GenerationState {
 export function useGeneration() {
   const [state, dispatch] = useReducer(reducer, initialState);
 
-  const setProductImage = useCallback((image: UploadedImage | null) => {
-    dispatch({ type: "SET_PRODUCT_IMAGE", payload: image });
+  const addProductImage = useCallback((image: UploadedImage) => {
+    dispatch({ type: "ADD_PRODUCT_IMAGE", payload: image });
+  }, []);
+
+  const removeProductImage = useCallback((index: number) => {
+    dispatch({ type: "REMOVE_PRODUCT_IMAGE", payload: index });
+  }, []);
+
+  const clearProductImages = useCallback(() => {
+    dispatch({ type: "CLEAR_PRODUCT_IMAGES" });
   }, []);
 
   const setStyle = useCallback((style: StyleReference | null) => {
     dispatch({ type: "SET_STYLE", payload: style });
+  }, []);
+
+  const setCategory = useCallback((category: ProductCategoryId | null) => {
+    dispatch({ type: "SET_CATEGORY", payload: category });
+  }, []);
+
+  const setCustomReferenceImages = useCallback((images: string[]) => {
+    dispatch({ type: "SET_CUSTOM_REFERENCES", payload: images });
   }, []);
 
   const setFormat = useCallback((format: OutputFormat | null) => {
@@ -76,22 +125,40 @@ export function useGeneration() {
   }, []);
 
   const generate = useCallback(async () => {
-    if (!state.model || !state.prompt || !state.format) return;
+    if (!state.model || !state.format) return;
 
     dispatch({ type: "START_GENERATION" });
 
     try {
+      // Build the full prompt from style + category + user text
+      const category = state.category
+        ? getCategoryById(state.category) ?? null
+        : null;
+
+      const fullPrompt = buildPrompt({
+        style: state.styleReference,
+        category,
+        userPrompt: state.prompt,
+      });
+
       const res = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           model: state.model,
-          prompt: state.prompt,
-          productImage: state.productImage?.base64,
-          styleReference: undefined,
-          imageConfig: {
-            aspect_ratio: state.format.apiAspectRatio,
-          },
+          prompt: fullPrompt,
+          productImages:
+            state.productImages.length > 0
+              ? state.productImages.map((i) => i.base64)
+              : undefined,
+          referenceImages:
+            state.styleReference?.isCustom &&
+            state.customReferenceImages.length > 0
+              ? state.customReferenceImages
+              : undefined,
+          width: state.format.width,
+          height: state.format.height,
+          aspectRatio: state.format.aspectRatio,
         }),
       });
 
@@ -102,23 +169,20 @@ export function useGeneration() {
 
       const data = await res.json();
 
-      const imageUrl =
-        data.choices?.[0]?.message?.images?.[0]?.image_url?.url ||
-        data.choices?.[0]?.message?.content;
-
-      if (!imageUrl) {
+      if (!data.imageUrl) {
         throw new Error("No image returned from API");
       }
 
       const result: GenerationResult = {
         id: crypto.randomUUID(),
-        imageUrl,
-        prompt: state.prompt,
+        imageUrl: data.imageUrl,
+        prompt: fullPrompt,
         model: state.model,
         format: state.format,
         timestamp: Date.now(),
-        productImagePreview: state.productImage?.preview,
+        productImagePreviews: state.productImages.map((i) => i.preview),
         styleReferenceId: state.styleReference?.id,
+        categoryId: state.category ?? undefined,
       };
 
       dispatch({ type: "GENERATION_SUCCESS", payload: result });
@@ -128,22 +192,34 @@ export function useGeneration() {
       dispatch({ type: "GENERATION_ERROR", payload: message });
       return null;
     }
-  }, [state.model, state.prompt, state.format, state.productImage, state.styleReference]);
+  }, [
+    state.model,
+    state.format,
+    state.prompt,
+    state.productImages,
+    state.styleReference,
+    state.category,
+    state.customReferenceImages,
+  ]);
 
   const reset = useCallback(() => {
     dispatch({ type: "RESET" });
   }, []);
 
+  // Prompt is NOT required — style + category is sufficient for zero-prompt generation
   const canGenerate =
     state.model !== null &&
-    state.prompt.trim().length > 0 &&
     state.format !== null &&
     state.status !== "generating";
 
   return {
     state,
-    setProductImage,
+    addProductImage,
+    removeProductImage,
+    clearProductImages,
     setStyle,
+    setCategory,
+    setCustomReferenceImages,
     setFormat,
     setModel,
     setPrompt,

@@ -8,7 +8,7 @@ export interface HistoryEntry {
   modelName: string;
   format: OutputFormat;
   styleReferenceId: string | null;
-  productImagePreview: string | null;
+  productImagePreviews: string[];
   timestamp: number;
   favorite: boolean;
 }

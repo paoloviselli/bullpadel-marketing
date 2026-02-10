@@ -22,13 +22,13 @@ export const OUTPUT_FORMATS: OutputFormat[] = [
     apiAspectRatio: "9:16",
   },
   {
-    id: "facebook-post",
-    name: "Facebook Post",
+    id: "twitter-linkedin",
+    name: "Twitter / LinkedIn",
     label: "16:9",
     aspectRatio: "16:9",
-    width: 1200,
-    height: 630,
-    description: "Landscape format for Facebook feed",
+    width: 1920,
+    height: 1080,
+    description: "Landscape format for Twitter/LinkedIn banner",
     apiAspectRatio: "16:9",
   },
 ];
